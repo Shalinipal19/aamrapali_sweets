@@ -12,6 +12,8 @@ use App\Models\Slider;
 
 use App\Models\Category;
 
+use App\Models\SubCategory;
+
 use App\Models\Products;
 
 use App\Models\ProductPrice;
@@ -91,131 +93,81 @@ class HomeController extends Controller
 
 
     public function searchResult(Request $request)
-
     {
-
         $search_value = $request->input('search_result', $request->input('search', ''));
-
         $searchValue  = strtolower($search_value);
 
-
-
-        $getProduct = Products::with(['category','productPrice' => function($q){
-
-            $q->where('status', 1);
-
-        }])
-
+        $getProduct = Products::with([
+            'category',
+            'productPrice' => function($q){
+                $q->where('status', 1);
+            }
+        ])
         ->where('status', 1)
-
         ->when($searchValue, function ($query) use ($searchValue) {
-
             $query->where(function($q) use ($searchValue) {
-
-                $q->whereRaw('LOWER(name) LIKE ?', ["%{$searchValue}%"])
-
-                ->orWhereHas('category', function ($q2) use ($searchValue) {
-
-                    $q2->whereRaw('LOWER(category_name) LIKE ?', ["%{$searchValue}%"]);
-
-                });
-
+                 $q->whereRaw('LOWER(name) = ?', [$searchValue])
+                  ->orWhereRaw('LOWER(name) LIKE ?', ["%{$searchValue}%"])
+                  ->orWhereHas('category', function ($q2) use ($searchValue) {
+                      $q2->whereRaw('LOWER(category_name) LIKE ?', ["%{$searchValue}%"]);
+                  });
             });
-
         })
-
         ->paginate(6);
 
-
-
-
-
         $getProduct->getCollection()->transform(function ($product) {
-
             $product->max_offer_price = $product->productPrice->max('offer_price');
-
-            $product->max_price = $product->productPrice->max('price');
-
+            $product->max_price       = $product->productPrice->max('price');
             return $product;
-
         });
 
-
-
         $matchedCategory = Category::whereRaw('LOWER(category_name) LIKE ?', ["%{$searchValue}%"])->first();
-
-
-
-        $matchedProduct = Products::whereRaw('LOWER(name) LIKE ?', ["%{$searchValue}%"])->first();
-
-
+        $matchedProduct  = Products::whereRaw('LOWER(name) LIKE ?', ["%{$searchValue}%"])->first();
 
         $category = (object)[
-
-            'id' => $matchedCategory ? $matchedCategory->id : ($matchedProduct ? $matchedProduct->category_id : 0),
-
+            'id' => $matchedCategory ? $matchedCategory->id 
+                : ($matchedProduct ? $matchedProduct->category_id : 0),
             'category_name' => $search_value ? 'Search Result' : 'All Products',
-
             'slug' => 'search-result',
-
             'description' => $search_value ? "Results for '{$search_value}'" : "",
-
         ];
 
-
-
-        $productCount = $getProduct->count();
-
-        $categories = Category::where('status', 1)->get();
-
-        $maxPrice = ProductPrice::whereIn('product_id', $getProduct->pluck('id'))->max('offer_price');
-
-        $minPrice = ProductPrice::whereIn('product_id', $getProduct->pluck('id'))->min('offer_price');
-
-        if($minPrice>1100)
-
-            {
-
-            $minPrice=$minPrice - 1000;
-
+        $productCount     = $getProduct = Products::with([
+            'category',
+            'productPrice' => function($q){
+                $q->where('status', 1);
             }
-
-            else
-
-            {
-
-            $minPrice=$minPrice;
-
-            }
-
-        $inStockCount = ProductPrice::where('status', 1)->count();
-
-        $outOfStockCount = ProductPrice::where('status', 0)->count();
-
-
+        ])
+        ->where('status', 1)
+        ->when($searchValue, function ($query) use ($searchValue) {
+            $query->where(function($q) use ($searchValue) {
+                 $q->whereRaw('LOWER(name) = ?', [$searchValue])
+                  ->orWhereRaw('LOWER(name) LIKE ?', ["%{$searchValue}%"])
+                  ->orWhereHas('category', function ($q2) use ($searchValue) {
+                      $q2->whereRaw('LOWER(category_name) LIKE ?', ["%{$searchValue}%"]);
+                  });
+            });
+        })
+        ->count();
+        $categories       = Category::where('status', 1)->get();
+        $maxPrice         = ProductPrice::whereIn('product_id', $getProduct->pluck('id'))->max('offer_price');
+        $minPrice         = ProductPrice::whereIn('product_id', $getProduct->pluck('id'))->min('offer_price');
+        $minPrice         = $minPrice > 1100 ? $minPrice - 1000 : $minPrice;
+        $inStockCount     = ProductPrice::where('status', 1)->count();
+        $outOfStockCount  = ProductPrice::where('status', 0)->count();
+        
 
         if ($request->ajax()) {
-
             return view('front.product_ajax_list', compact(
-
                 'category','getProduct','categories','maxPrice',
-
                 'inStockCount','outOfStockCount','productCount'
-
             ));
-
         }
 
-
-
         return view('front.collections_details', compact(
-
             'category','getProduct','categories',
-
             'maxPrice','minPrice','inStockCount','outOfStockCount','productCount'
-
         ))->with('metaTitle', 'Search Products :: ' . getCompanyData('company_name'));
-
     }
 
 
@@ -258,7 +210,20 @@ class HomeController extends Controller
 
         }
 
+        // SubCategories
 
+        $subcategories = SubCategory::where('status', 1)
+        ->whereRaw('LOWER(subcategory_name) LIKE ?', ["%{$term}%"])
+        ->limit(5)
+        ->get();
+
+        foreach ($subcategories as $subcategory) {
+            $results[] = [
+                'name' => $subcategory->subcategory_name,
+                'detail_url' => url('collections/' . $subcategory->slug),
+                'type' => 'SubCategory'
+            ];
+        }
 
         // Products
 
@@ -414,16 +379,34 @@ class HomeController extends Controller
 
 
 
-    public function collectionsDetails($slug) 
+   public function collectionsDetails($slug) 
 
     {   
 
         $category = Category::where('slug', $slug)->first();
+        $subcategory = SubCategory::where('slug', $slug)->first();
 
-        $categories = Category::where('status', 1)->get();
+         $categories = Category::with(['subcategories' => function($q){
+                $q->where('status', 1);
+        }])->where('status', 1)->get();
 
-        $getProduct = Products::with(['productPrice'])->whereRaw('FIND_IN_SET(?, category_id)', [$category->id])->where('status', 1)->distinct()->paginate(9);
+        if ($category) {
+                $getProduct = Products::with(['productPrice'])->whereRaw('FIND_IN_SET(?, category_id)', [$category->id])
+                    ->where('status', 1)->distinct()->paginate(3);
+                $productCount = Products::with(['productPrice'])->whereRaw('FIND_IN_SET(?, category_id)', [$category->id])
+                    ->where('status', 1)->distinct()->count();
 
+            } elseif ($subcategory) {
+                $getProduct = Products::with(['productPrice'])
+                    ->whereRaw('FIND_IN_SET(?, sub_category_id)', [$subcategory->id])->where('status', 1)
+                    ->distinct()->paginate(9);
+                $productCount = Products::with(['productPrice'])
+                    ->whereRaw('FIND_IN_SET(?, sub_category_id)', [$subcategory->id])->where('status', 1)
+                    ->distinct()->count();
+
+            } else {
+                abort(404); 
+            }
 
 
         $getProduct->each(function ($product) {
@@ -470,7 +453,11 @@ class HomeController extends Controller
 
             'categories' => $categories,
 
+            'subcategory' => $subcategory,
+
             'getProduct' => $getProduct,
+            
+            'productCount' => $productCount,
 
             'maxPrice' => $maxPrice,
 
@@ -479,6 +466,7 @@ class HomeController extends Controller
             'inStockCount' => $inStockCount,
 
             'outOfStockCount' => $outOfStockCount,
+           
 
         ]);
 
@@ -594,7 +582,7 @@ class HomeController extends Controller
 
         })
 
-        ->paginate(9)
+        ->paginate(3)
 
         ->appends($request->all());
 

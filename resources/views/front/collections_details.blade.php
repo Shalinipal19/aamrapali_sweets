@@ -45,65 +45,22 @@
                                 <div class="pro-grli-wrap product-grid ">
                                     <div class="get-data-products">
                                         <div class="shop-grid">
-                                            <div id="ProductGridContainer">
 
                                                 <div class="shop-sidebar sidebar-filter" >
                                                     <div class="facets-header" style="justify-content:right; font-weight:bold; font-size: 18px; color:#000000">
                                                         <span class="product-count-text"><i class="feather-package"></i>
-                                                            {{ $getProduct->count() }} PRODUCTS</span>
+                                                            {{ $productCount }} PRODUCTS</span>
                                                         <span class="loading-spinner"><svg aria-hidden="true" focusable="false" role="presentation" class="spinner" viewBox="0 0 66 66" xmlns="http://www.w3.org/2000/svg"><circle class="path" fill="none" stroke-width="6" cx="33" cy="33" r="30"></circle></svg></span>
                                                     </div>
                                                 </div>
                                                 <div class="product-grid-view">
                                                     <div class="shop-product-wrap collection grid-3">
-                                                        <div class="row">
-                                                            <div class="col">
-                                                                <ul class="product-view" id="product-grid">
-                                                                    @if($getProduct->isEmpty())
-                                                                        <p>No products found for "{{ request('search_result') }}"</p>
-                                                                    @else
-                                                                    @foreach($getProduct as $pro)
-                                                                    <li class="st-col-item">
-                                                                        <div class="single-product-wrap">
-                                                                            <!-- product-img start -->
-                                                                            <div class="product-image">
-                                                                                <a href="{{ url('products/' . $pro->slug) }}" class="pro-img">
-                                                                                    <img src="{{ URL::asset('public/assets/uploads/product/' .$pro->image) }}" id="productImg" class="img-fluid img1" alt="{{ $pro->name }}">
-                                                                                    <img src="{{ URL::asset('public/assets/uploads/product/' .$pro->image) }}" id="productImg" class="img-fluid img2" alt="{{ $pro->name }}">
-                                                                                </a>
-                                                                            </div>
-                                                                            <!-- product-content start -->
-                                                                            <div class="product-content">
-                                                                                <h6><a href="{{ url('products/' . $pro->slug) }}">{{ $pro->name }}</a></h6>
-                                                                                <div class="price-box">
-                                                                                    @if(!empty($pro->max_offer_price) && $pro->max_offer_price < $pro->max_price)
-                                                                                        <span class="old-price">
-                                                                                            <i class="fa-solid fa-indian-rupee-sign"></i> {{ formatInr($pro->max_price) }}
-                                                                                        </span>
-                                                                                        <span class="new-price">
-                                                                                            <i class="fa-solid fa-indian-rupee-sign"></i> {{ formatInr($pro->max_offer_price) }}
-                                                                                        </span>
-                                                                                    @else
-                                                                                        <span class="new-price">
-                                                                                            <i class="fa-solid fa-indian-rupee-sign"></i> {{ formatInr($pro->max_price) }}
-                                                                                        </span>
-                                                                                    @endif
-                                                                                </div>
-
-                                                                                <p class="product-description"></p>
-                                                                            </div>
-                                                                            <!-- product-content end -->
-                                                                        </div>
-                                                                    </li>
-                                                                    @endforeach
-                                                                    @endif
-                                                                </ul>
-                                                            </div>
+                                                        <div id="product-container">
+                                                            @include('front.product_ajax_list', ['getProduct' => $getProduct])
                                                         </div>
                                                     </div>
                                                 </div>
 
-                                            </div>
                                         </div>
                                     </div>
                                 </div>

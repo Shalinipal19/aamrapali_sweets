@@ -478,17 +478,21 @@ $(document).on('click', '.suggest-item', function() {
     }
 });
 
-// pagination click handle
 $(document).on('click', '.pagination a', function(e) {
     e.preventDefault();
-    let pageUrl = $(this).attr('href');  
+
+    let pageUrl = $(this).attr('href');
+
+    pageUrl = pageUrl.replace("/collections/", "/filter-products?collection=");
+
+    console.log("Fixed Ajax URL:", pageUrl);
 
     let min = $('#range1').val();
     let max = $('#range2').val();
     let categoryId = $('#price-filter').data('category-id');
 
     $.ajax({
-        url: pageUrl,  
+        url: pageUrl,
         type: "GET",
         data: {
             min_price: min,
@@ -496,11 +500,21 @@ $(document).on('click', '.pagination a', function(e) {
             category_id: categoryId
         },
         success: function(response) {
-            $('#product-grid').html(response.html);
-            $('.product-count-text').html('<i class="feather-package"></i> ' + response.productCount + ' PRODUCTS'); // product count update
+            console.log("Ajax success ", response);
+            $('#product-container').html(response.html);
+            $('.product-count-text').html('<i class="feather-package"></i> ' + response.productCount + ' PRODUCTS');
+            $('#demo1').text(response.minPrice);
+            $('#demo2').text(response.maxPrice);
+        },
+        error: function(xhr) {
+            console.error("Ajax Error", xhr.responseText);
         }
     });
 });
+
+
+
+
 
 // Validate Phone Number
 function validatePhoneNumber(input) {
